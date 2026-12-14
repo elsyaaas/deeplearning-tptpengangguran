@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pengelompokan Provinsi Berdasarkan TPT 2024–2025</title>
+<meta name="claude:search" content="Aplikasi pengelompokan 38 provinsi Indonesia berdasarkan tingkat pengangguran terbuka (TPT) Februari dan Agustus dengan K-Means. Unggah file Excel TPT (2024, 2025) atau pakai data 2024 bawaan. Menampilkan tabel hasil, grafik jumlah per kategori, prediksi kategori baru, hasil clustering, dan visualisasi sebar. Gaya halaman seperti aplikasi unggah dataset dan klaster.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f8fb;
+  --surface:#ffffff;
+  --surface-2:#f2f4f8;
+  --fg:#101828;
+  --muted:#667085;
+  --line:#e4e7ec;
+  --line-strong:#d0d5dd;
+  --accent:#155eef;
+  --accent-soft:#eaf1ff;
+  --accent-fg:#ffffff;
+  --okbg:#ecfdf3; --okfg:#067647; --okline:#abefc6;
+  --errbg:#fef3f2; --errfg:#b42318; --errline:#fecdca;
+  --shadow:0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c111d;
+    --surface:#131a27;
+    --surface-2:#1a2231;
+    --fg:#f0f2f5;
+    --muted:#98a2b3;
+    --line:#1f2a3a;
+    --line-strong:#2b3747;
+    --accent:#528bff;
+    --accent-soft:#152445;
+    --accent-fg:#ffffff;
+    --okbg:#0a2a1c; --okfg:#75e0a7; --okline:#124a30;
+    --errbg:#2a1214; --errfg:#fda29b; --errline:#4a1e22;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{
+  margin:0;background:var(--bg);color:var(--fg);
+  font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+main{max-width:880px;margin:0 auto;padding:48px 24px 72px}
+
+h1{
+  font-size:clamp(1.5rem,4vw,2rem);line-height:1.25;letter-spacing:-.02em;
+  font-weight:800;margin:0 0 .6rem;color:var(--fg);
+}
+.lead{color:var(--muted);font-size:.95rem;margin:0 0 8px}
+h2{
+  font-size:1.15rem;font-weight:700;letter-spacing:-.01em;color:var(--fg);
+  margin:2.6rem 0 1rem;
+}
+.cap{color:var(--muted);font-size:.85rem;margin:0 0 4px}
+label{
+  display:block;font-size:.8rem;margin-bottom:.35rem;
+  color:var(--fg);font-weight:600;letter-spacing:.01em;
+}
+select{
+  appearance:none;-webkit-appearance:none;
+  background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color:var(--fg);border:1px solid var(--line-strong);border-radius:10px;
+  padding:9px 38px 9px 12px;font:inherit;font-size:.9rem;font-weight:500;
+  width:100%;max-width:300px;cursor:pointer;outline:none;
+  transition:border-color .15s, box-shadow .15s;box-shadow:var(--shadow);
+}
+select:hover{border-color:#98a2b3}
+select:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+
+.up{
+  border:1.5px dashed var(--line-strong);background:var(--surface);
+  border-radius:14px;padding:22px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:16px;justify-content:space-between;
+  transition:border-color .15s, background .15s, box-shadow .15s;
+  box-shadow:var(--shadow);
+}
+.up:hover{border-color:var(--accent)}
+.up.drag{border-color:var(--accent);background:var(--accent-soft)}
+.up .hint{display:flex;flex-direction:column;gap:2px}
+.up .hint span{font-weight:600;font-size:.95rem}
+.up .hint small{color:var(--muted);font-size:.8rem}
+
+.fchip{
+  display:none;align-items:center;gap:10px;margin-top:10px;
+  background:var(--surface-2);border:1px solid var(--line);
+  border-radius:10px;padding:10px 14px;font-size:.88rem;
+}
+.fchip small{color:var(--muted)}
+.fchip b{margin-left:auto;cursor:pointer;color:var(--muted);font-weight:700;font-size:1.1rem;line-height:1}
+.fchip b:hover{color:var(--errfg)}
+
+.err{
+  display:none;margin-top:12px;background:var(--errbg);color:var(--errfg);
+  padding:12px 14px;border-radius:10px;font-size:.88rem;
+  border:1px solid var(--errline);
+}
+.ok{
+  margin-top:1.2rem;background:var(--okbg);color:var(--okfg);
+  padding:14px 16px;border-radius:10px;font-size:.92rem;
+  border:1px solid var(--okline);font-weight:600;display:none;
+}
+
+.tw{
+  overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-top:.8rem;
+  background:var(--surface);box-shadow:var(--shadow);
+}
+.tw.scroll{max-height:340px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:.8rem;min-width:720px}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{
+  background:var(--surface-2);color:var(--muted);
+  font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;
+  position:sticky;top:0;z-index:2;
+  border-bottom:1px solid var(--line-strong);
+}
+th:nth-child(2),td:nth-child(2){text-align:left;white-space:normal;min-width:120px}
+td{font-variant-numeric:tabular-nums;color:var(--fg)}
+td:first-child{color:var(--muted);font-family:"JetBrains Mono",monospace;font-size:.72rem}
+td:last-child,th:last-child{text-align:left}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:var(--surface-2)}
+
+.chart{
+  display:flex;align-items:flex-end;justify-content:space-around;gap:24px;
+  height:210px;padding:0 24px;border-bottom:1px solid var(--line-strong);
+  margin-top:1rem;
+}
+.bar{flex:1;background:var(--accent);border-radius:6px 6px 0 0;position:relative;min-height:2px;transition:height .35s ease}
+.bar span{position:absolute;top:-24px;left:0;right:0;text-align:center;font-size:.82rem;font-weight:700;color:var(--fg)}
+.xl{display:flex;justify-content:space-around;gap:24px;padding:8px 24px 0;font-size:.78rem;color:var(--muted)}
+.xl div{flex:1;text-align:center;font-weight:600;letter-spacing:.02em}
+
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 16px}
+@media (max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.num-inline{
+  display:flex;background:var(--surface);border-radius:10px;overflow:hidden;
+  border:1px solid var(--line-strong);transition:border-color .15s, box-shadow .15s;
+  box-shadow:var(--shadow);
+}
+.num-inline:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.num-inline input{
+  flex:1;min-width:0;background:transparent;border:0;color:var(--fg);
+  padding:9px 11px;font:inherit;font-size:.9rem;outline:none;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:500;
+  -moz-appearance:textfield;
+}
+.num-inline input::-webkit-outer-spin-button,.num-inline input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.num-inline button{
+  background:transparent;border:0;color:var(--muted);width:32px;cursor:pointer;
+  font-size:1rem;line-height:1;transition:background .15s, color .15s;
+}
+.num-inline button:hover{background:var(--surface-2);color:var(--accent)}
+
+.go{
+  margin-top:1.2rem;background:var(--surface);color:var(--fg);
+  border:1px solid var(--line-strong);border-radius:10px;
+  padding:9px 18px;font:inherit;font-size:.9rem;font-weight:600;
+  cursor:pointer;transition:all .15s;box-shadow:var(--shadow);
+}
+.go:hover{border-color:var(--accent);color:var(--accent)}
+.go.act{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);box-shadow:0 2px 6px -1px rgba(21,94,239,.4)}
+.go.act:hover{color:var(--accent-fg);filter:brightness(1.05)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:1.2rem}
+.btns .go{margin:0}
+
+.kctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.kctl label{display:inline;margin:0}
+#ksel{width:auto;max-width:none;padding:6px 32px 6px 10px;font-size:.85rem}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+@media (max-width:720px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi,.card{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:12px;padding:14px 18px;box-shadow:var(--shadow);
+}
+.kpi b{
+  display:block;font-size:1.3rem;font-weight:700;color:var(--fg);
+  font-family:"JetBrains Mono",ui-monospace,monospace;letter-spacing:-.02em;
+}
+.kpi span{font-size:.75rem;color:var(--muted);font-weight:500}
+.card .ct{margin:0 0 8px;font-size:.78rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.card svg{width:100%;height:auto;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+
+.ax{stroke:var(--line-strong);stroke-width:1}
+.tl{fill:var(--muted);font-size:12px;font-family:"Plus Jakarta Sans",sans-serif}
+.tv{fill:var(--fg);font-size:12px;font-weight:600;font-family:"JetBrains Mono",monospace}
+.sel{fill:var(--accent)}
+.dim{fill:var(--accent);opacity:.22}
+.pl{fill:var(--fg);font-size:12px;font-weight:500}
+
+#result{display:none}
+#kwrap,#pclu,#pvis{display:none}
+#kwrap{margin-top:1.4rem}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0 0}
+summary{cursor:pointer}
+summary h2{display:inline-block;margin-left:6px}
+
+.chips{display:flex;flex-direction:column}.chips .fchip{display:flex}
+.frow{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+</style>
+</head>
+<body>
+<main>
+<h1>Pengelompokan Provinsi di Indonesia Berdasarkan Tingkat Pengangguran Terbuka (TPT) Menggunakan Algoritma K-Means</h1>
+<p class="lead">Aplikasi ini mengelompokkan provinsi berdasarkan TPT Februari dan Agustus menggunakan K-Means Clustering. Data beberapa tahun (2024, 2025) bisa digabung.</p>
+<hr>
+
+<h2>Upload Dataset</h2>
+<label>Upload file Excel TPT per provinsi (boleh lebih dari satu tahun)</label>
+<div class="up" id="up">
+  <div class="hint"><span>Tarik dan lepas file di sini</span><small>.xlsx atau .xls · susunan sama dengan file TPT 2024 · tahun dibaca otomatis</small></div>
+  <div class="btns" style="margin:0">
+    <input type="file" id="file" accept=".xlsx,.xls" multiple hidden>
+    <button class="go" style="margin:0" onclick="document.getElementById('file').click()">Browse files</button>
+    <button class="go" style="margin:0" id="b24">Pakai data 2024 bawaan</button>
+  </div>
+</div>
+<div class="chips" id="chips"></div>
+<div class="err" id="err"></div>
+
+<div id="result">
+  <h2 id="prevh">Data yang diupload</h2>
+  <p class="cap" id="cap"></p>
+  <div class="tw scroll"><table id="prev"></table></div>
+
+  <h2>Hasil pengelompokan provinsi</h2>
+  <div class="frow">
+    <div><label for="filter">Filter kategori</label>
+    <select id="filter"><option value="semua">Semua kategori</option><option>Tinggi</option><option>Sedang</option><option>Rendah</option></select></div>
+    <div><label for="ftahun">Filter tahun</label><select id="ftahun"></select></div>
+  </div>
+  <div class="tw scroll"><table id="tbl"></table></div>
+
+  <h2>Jumlah provinsi per kategori</h2>
+  <p class="cap" id="capk"></p>
+  <div class="chart" id="chart"></div>
+  <div class="xl" id="xl"></div>
+
+  <h2>Prediksi kategori data baru</h2>
+  <div class="grid" id="form" style="grid-template-columns:repeat(2,minmax(0,1fr));max-width:480px"></div>
+  <div class="btns">
+    <button class="go" id="go">Prediksi</button>
+    <button class="go" id="bclu">Hasil Clustering</button>
+    <button class="go" id="bvis">Visualisasi</button>
+  </div>
+  <div class="ok" id="res"></div>
+
+  <div id="kwrap">
+    <div class="kctl">
+      <label for="ksel">Jumlah cluster (K)</label>
+      <select id="ksel"><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+      <span class="cap" style="margin:0">StandardScaler · k-means++ · 100 kali restart</span>
+    </div>
+  </div>
+
+  <div id="pclu">
+    <h2>Hasil clustering</h2>
+    <div class="kpis" id="kpi"></div>
+    <div class="card" style="margin-top:14px" id="cubah"><p class="ct">Provinsi yang berpindah kategori antar tahun (K=3)</p><div class="tw" style="margin-top:0"><table id="ubah" style="min-width:0"></table></div></div>
+  </div>
+
+  <div id="pvis">
+    <h2>Visualisasi</h2>
+    <div class="two">
+      <div class="card"><p class="ct">Provinsi per cluster</p><svg viewBox="0 0 520 290" id="cbar"></svg></div>
+      <div class="card"><p class="ct">Silhouette per K (terpilih disorot)</p><svg viewBox="0 0 520 290" id="sbar"></svg></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <p class="ct" id="sct">Sebaran provinsi: TPT Februari vs TPT Agustus</p>
+      <svg viewBox="0 0 640 410" id="sc"></svg>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const DATA2024=[["ACEH", 5.56, 5.75], ["SUMATERA UTARA", 5.1, 5.6], ["SUMATERA BARAT", 5.79, 5.75], ["RIAU", 3.85, 3.7], ["JAMBI", 4.45, 4.48], ["SUMATERA SELATAN", 3.97, 3.86], ["BENGKULU", 3.17, 3.11], ["LAMPUNG", 4.12, 4.19], ["KEP. BANGKA BELITUNG", 3.85, 4.63], ["KEP. RIAU", 6.94, 6.39], ["DKI JAKARTA", 6.03, 6.21], ["JAWA BARAT", 6.91, 6.75], ["JAWA TENGAH", 4.39, 4.78], ["DI YOGYAKARTA", 3.24, 3.48], ["JAWA TIMUR", 3.74, 4.19], ["BANTEN", 7.02, 6.68], ["BALI", 1.87, 1.79], ["NUSA TENGGARA BARAT", 3.3, 2.73], ["NUSA TENGGARA TIMUR", 3.17, 3.02], ["KALIMANTAN BARAT", 4.2, 4.86], ["KALIMANTAN TENGAH", 3.67, 4.01], ["KALIMANTAN SELATAN", 3.89, 4.2], ["KALIMANTAN TIMUR", 5.75, 5.14], ["KALIMANTAN UTARA", 4.01, 3.9], ["SULAWESI UTARA", 5.98, 5.85], ["SULAWESI TENGAH", 3.15, 2.94], ["SULAWESI SELATAN", 4.9, 4.19], ["SULAWESI TENGGARA", 3.22, 3.09], ["GORONTALO", 3.05, 3.13], ["SULAWESI BARAT", 3.02, 2.68], ["MALUKU", 5.96, 6.11], ["MALUKU UTARA", 4.16, 4.03], ["PAPUA BARAT", 4.31, 4.13], ["PAPUA BARAT DAYA", 6.02, 6.48], ["PAPUA", 5.81, 6.48], ["PAPUA SELATAN", 4.75, 4.05], ["PAPUA TENGAH", 2.49, 2.75], ["PAPUA PEGUNUNGAN", 1.18, 1.32]];
+const FITUR=["TPT Februari","TPT Agustus"],KATN=["Rendah","Sedang","Tinggi"];
+const COL=["#0e9384","#dc6803","#d92d20","#7c3aed","#155eef"];
+const store={};
+const fmt=(v,d)=>v.toLocaleString("id-ID",{minimumFractionDigits:d,maximumFractionDigits:d});
+const d2=(a,b)=>a.reduce((s,x,j)=>s+(x-b[j])**2,0);
+const title=s=>s.toLowerCase().replace(/(^|[ .])([a-z])/g,(_,a,b)=>a+b.toUpperCase());
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function kmeans(X,k,seed){
+  const r=rng(seed);let C=[X[Math.floor(r()*X.length)].slice()];
+  while(C.length<k){const ds=X.map(x=>Math.min(...C.map(c=>d2(x,c)))),tot=ds.reduce((a,b)=>a+b,0);let t=r()*tot,i=0;for(;i<ds.length-1;i++){t-=ds[i];if(t<=0)break}C.push(X[i].slice())}
+  let lab=new Array(X.length).fill(-1),nit=0;
+  for(let it=0;it<300;it++){nit=it+1;let ch=false;
+    X.forEach((x,i)=>{let b=0,bd=Infinity;C.forEach((c,ci)=>{const d=d2(x,c);if(d<bd){bd=d;b=ci}});if(lab[i]!==b){lab[i]=b;ch=true}});
+    C=C.map((c,ci)=>{const m=X.filter((_,i)=>lab[i]===ci);return m.length?c.map((_,j)=>m.reduce((s,x)=>s+x[j],0)/m.length):c});
+    if(!ch)break}
+  return{C,lab,nit,inertia:X.reduce((s,x,i)=>s+d2(x,C[lab[i]]),0)}}
+function silhouette(X,lab,k){let tot=0;const N=X.length;
+  for(let i=0;i<N;i++){const sum=new Array(k).fill(0),cnt=new Array(k).fill(0);
+    for(let j=0;j<N;j++)if(j!==i){sum[lab[j]]+=Math.sqrt(d2(X[i],X[j]));cnt[lab[j]]++}
+    if(!cnt[lab[i]])continue;const a=sum[lab[i]]/cnt[lab[i]];let b=Infinity;
+    for(let c=0;c<k;c++)if(c!==lab[i]&&cnt[c])b=Math.min(b,sum[c]/cnt[c]);
+    tot+=(b-a)/Math.max(a,b)}
+  return tot/N}
+
+function fail(m){const e=$("err");e.textContent=m;e.style.display="block"}
+function chips(){$("chips").innerHTML=Object.keys(store).sort().map(t=>'<div class="fchip"><span>📄 TPT '+t+'</span><small>'+store[t].length+' provinsi</small><b data-t="'+t+'" title="Hapus">×</b></div>').join("")}
+$("chips").onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(!t)return;delete store[t];chips();build()};
+
+let ctx=null;
+function build(){
+  const th=Object.keys(store).map(Number).sort((a,b)=>a-b);
+  if(!th.length){$("result").style.display="none";return}
+  const R=[];th.forEach(t=>store[t].forEach(r=>R.push({t,p:r[0],v:[r[1],r[2]]})));
+  if(R.length<6)return fail("Data terlalu sedikit ("+R.length+" baris valid). Minimal 6 baris dibutuhkan untuk clustering.");
+  $("err").style.display="none";
+  const N=R.length,M=R.map(r=>r.v);
+  const mean=[0,1].map(j=>M.reduce((s,r)=>s+r[j],0)/N);
+  const std=[0,1].map(j=>Math.sqrt(M.reduce((s,r)=>s+(r[j]-mean[j])**2,0)/N)||1);
+  const scale=v=>v.map((x,j)=>(x-mean[j])/std[j]),X=M.map(scale);
+  const FITS={};
+  for(let k=2;k<=5;k++){let b=null;for(let s=0;s<100;s++){const m=kmeans(X,k,42+s);if(!b||m.inertia<b.inertia)b=m}
+    b.sil=silhouette(X,b.lab,k);
+    const mu=Array.from({length:k},(_,c)=>{const m=M.filter((_,i)=>b.lab[i]===c);return m.length?m.reduce((s,r)=>s+r[0]+r[1],0)/(2*m.length):0});
+    const ord=[...Array(k).keys()].sort((a,c)=>mu[a]-mu[c]);b.rank=[];ord.forEach((c,i)=>b.rank[c]=i);FITS[k]=b}
+  const b3=FITS[3],rows=R.map((r,i)=>{const c=b3.rank[b3.lab[i]];return{...r,i,c:c+1,k:KATN[c]}});
+  ctx={th,M,rows,FITS,scale,N};
+  $("result").style.display="block";
+  $("cap").textContent="Data: TPT (persen) Februari dan Agustus. "+N+" baris ("+th.join(" + ")+"), 2 indikator.";
+  $("prev").innerHTML="<tr><th></th><th>Provinsi</th><th>Tahun</th>"+FITUR.map(f=>"<th>"+f+"</th>").join("")+"</tr>"+R.map((r,i)=>"<tr><td>"+i+"</td><td>"+title(r.p)+"</td><td>"+r.t+"</td><td>"+r.v[0]+"</td><td>"+r.v[1]+"</td></tr>").join("");
+  $("ftahun").innerHTML='<option value="semua">Semua tahun</option>'+th.map(t=>"<option>"+t+"</option>").join("");
+  const mm=[0,1].map(j=>(M.reduce((s,r)=>s+r[j],0)/N).toFixed(1));
+  FITUR.forEach((_,j)=>{const el=$("f"+j);if(el)el.value=mm[j]});
+  drawTable();drawChart();drawClust(+$("ksel").value);drawUbah();
+  $("prevh").scrollIntoView({behavior:"smooth"})}
+function drawTable(){
+  const {rows}=ctx,k=$("filter").value,t=$("ftahun").value;
+  const l=rows.filter(r=>(k==="semua"||r.k===k)&&(t==="semua"||r.t==t));
+  $("tbl").innerHTML="<tr><th></th><th>Provinsi</th><th>Tahun</th>"+FITUR.map(f=>"<th>"+f+"</th>").join("")+"<th>Cluster</th><th>Kategori</th></tr>"+
+    l.map(r=>"<tr><td>"+r.i+"</td><td>"+title(r.p)+"</td><td>"+r.t+"</td><td>"+r.v[0]+"</td><td>"+r.v[1]+"</td><td>"+r.c+"</td><td>"+r.k+"</td></tr>").join("")}
+function drawChart(){
+  const {rows,th}=ctx,cnt=KATN.map(o=>rows.filter(r=>r.k===o).length),mx=Math.max(...cnt,1);
+  $("chart").innerHTML=cnt.map(c=>'<div class="bar" style="height:'+(c/mx*100)+'%"><span>'+c+'</span></div>').join("");
+  $("xl").innerHTML=KATN.map(o=>"<div>"+o+"</div>").join("");
+  $("capk").textContent="Rendah / Sedang / Tinggi per tahun: "+th.map(t=>t+" = "+KATN.map(k=>rows.filter(r=>r.t===t&&r.k===k).length).join(" / ")).join(" · ")}
+function drawUbah(){
+  const {rows,th}=ctx;$("cubah").style.display=th.length>1?"block":"none";if(th.length<2)return;
+  const a=th[0],z=th[th.length-1],m={};rows.forEach(r=>(m[r.p]=m[r.p]||{})[r.t]=r.k);
+  const l=Object.keys(m).sort().filter(p=>m[p][a]&&m[p][z]&&m[p][a]!==m[p][z]);
+  $("ubah").innerHTML=l.length?"<tr><th>Provinsi</th><th>"+a+"</th><th>"+z+"</th></tr>"+l.map(p=>"<tr><td style='text-align:left;font-family:inherit;font-size:inherit;color:inherit'>"+title(p)+"</td><td>"+m[p][a]+"</td><td>"+m[p][z]+"</td></tr>").join(""):"<tr><td style='text-align:left;font-family:inherit;font-size:inherit'>Tidak ada provinsi yang berpindah kategori dari "+a+" ke "+z+".</td></tr>"}
+function drawClust(k){
+  const {FITS,M,rows,th}=ctx,f=FITS[k],lab=f.lab.map(l=>f.rank[l]),cnt=Array(k).fill(0);lab.forEach(l=>cnt[l]++);
+  $("kpi").innerHTML=[[fmt(f.sil,3),"Silhouette Score"],[fmt(f.inertia,3),"Inertia"],[f.nit,"Iterasi"],[cnt.join(" / "),"Anggota cluster"]].map(a=>'<div class="kpi"><b>'+a[0]+'</b><span>'+a[1]+'</span></div>').join("");
+  const mx=Math.max(...cnt),w=440/k,nm=i=>k===3?KATN[i]:"Cluster "+(i+1);
+  let s='<line x1="30" x2="510" y1="250" y2="250" class="ax"/>';
+  cnt.forEach((c,i)=>{const h=c/mx*190,cx=40+(i+.5)*w;s+='<rect x="'+(cx-34)+'" y="'+(250-h)+'" width="68" height="'+h+'" rx="4" fill="'+COL[i]+'"/><text x="'+cx+'" y="'+(242-h)+'" class="tv" text-anchor="middle">'+c+'</text><text x="'+cx+'" y="274" class="tl" text-anchor="middle">'+nm(i)+'</text>'});
+  $("cbar").innerHTML=s;s='';
+  [0,.25,.5,.75,1].forEach(g=>{const y=250-g*200;s+='<line x1="60" x2="510" y1="'+y+'" y2="'+y+'" class="ax"/><text x="50" y="'+(y+4)+'" class="tl" text-anchor="end">'+fmt(g,2)+'</text>'});
+  [2,3,4,5].forEach((kk,i)=>{const v=Math.max(FITS[kk].sil,0),h=v*200,cx=60+(i+.5)*112;s+='<rect x="'+(cx-34)+'" y="'+(250-h)+'" width="68" height="'+h+'" rx="4" class="'+(kk===k?"sel":"dim")+'"/><text x="'+cx+'" y="'+(242-h)+'" class="tv" text-anchor="middle">'+fmt(FITS[kk].sil,3)+'</text><text x="'+cx+'" y="274" class="tl" text-anchor="middle">K='+kk+'</text>'});
+  $("sbar").innerHTML=s;
+  const top=Math.ceil(Math.max(...M.flat()))+1,st=top>10?2:1,px=v=>56+v/top*560,py=v=>350-v/top*320;
+  s='<line x1="56" x2="56" y1="30" y2="350" class="ax"/><line x1="56" x2="616" y1="350" y2="350" class="ax"/>';
+  for(let g=0;g<=top;g+=st)s+='<text x="'+px(g)+'" y="370" class="tl" text-anchor="middle">'+g+'</text><text x="48" y="'+(py(g)+4)+'" class="tl" text-anchor="end">'+g+'</text>';
+  s+='<text x="336" y="398" class="tl" text-anchor="middle">TPT Februari (%)</text><text transform="translate(14 190) rotate(-90)" class="tl" text-anchor="middle">TPT Agustus (%)</text>';
+  M.forEach((v,i)=>{const x=px(v[0]),y=py(v[1]),a='fill="'+COL[lab[i]]+'" fill-opacity=".85"',tt='<title>'+title(rows[i].p)+' '+rows[i].t+' ('+v[0]+' / '+v[1]+')</title>';
+    s+=th.indexOf(rows[i].t)%2===0?'<circle cx="'+x+'" cy="'+y+'" r="6" '+a+'>'+tt+'</circle>':'<rect x="'+(x-5.5)+'" y="'+(y-5.5)+'" width="11" height="11" '+a+'>'+tt+'</rect>'});
+  $("sc").innerHTML=s;
+  $("sct").textContent="Sebaran provinsi: TPT Februari vs TPT Agustus"+(th.length>1?" (bulat = "+th[0]+", kotak = "+th[1]+(th.length>2?", dst":"")+")":"")}
+$("ksel").onchange=e=>drawClust(+e.target.value);
+$("filter").onchange=drawTable;$("ftahun").onchange=drawTable;
+
+$("form").innerHTML=FITUR.map((f,j)=>'<div><label>'+f+' (%)</label><div class="num-inline"><input type="number" min="0" max="100" step="0.1" id="f'+j+'" value="4.0"><button type="button" data-j="'+j+'" data-d="-1">−</button><button type="button" data-j="'+j+'" data-d="1">+</button></div></div>').join("");
+$("form").onclick=e=>{const j=e.target.dataset&&e.target.dataset.j;if(j===undefined)return;const el=$("f"+j);el.value=Math.max(0,(parseFloat(el.value)||0)+.1*parseInt(e.target.dataset.d)).toFixed(1)};
+function show(n){const m={res:"res",clu:"pclu",vis:"pvis"},b={res:"go",clu:"bclu",vis:"bvis"};
+  Object.keys(m).forEach(k=>{$(m[k]).style.display=k===n?"block":"none";$(b[k]).classList.toggle("act",k===n)});
+  $("kwrap").style.display=(n==="clu"||n==="vis")?"block":"none"}
+$("go").onclick=()=>{if(!ctx)return;const v=FITUR.map((_,j)=>Math.max(0,parseFloat($("f"+j).value)||0));
+  const f=ctx.FITS[3],x=ctx.scale(v);let b=0,bd=Infinity;f.C.forEach((c,ci)=>{const d=d2(x,c);if(d<bd){bd=d;b=ci}});
+  const r=f.rank[b];show("res");$("res").textContent="Termasuk Cluster "+(r+1)+" (kategori "+KATN[r]+")";$("res").style.display="block"};
+$("bclu").onclick=()=>show("clu");$("bvis").onclick=()=>show("vis");
+
+function bacaFile(file){return new Promise((ok,no)=>{const fr=new FileReader();
+  fr.onerror=()=>no(new Error("File "+file.name+" tidak bisa dibaca."));
+  fr.onload=e=>{try{
+    const wb=XLSX.read(e.target.result,{type:"array"}),a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});let t=null;
+    a.slice(0,4).forEach(r=>(r||[]).forEach(c=>{const m=String(c).trim().match(/^(20\d\d)(\.0)?$/);if(m&&!t)t=+m[1]}));
+    if(!t){const m=file.name.match(/20\d\d/);if(m)t=+m[0]}
+    if(!t)throw new Error("Tahun tidak ditemukan di "+file.name+".");
+    const out=[];a.slice(4).forEach(r=>{if(!r||typeof r[0]!=="string")return;const p=r[0].trim(),f=parseFloat(r[1]),g=parseFloat(r[2]);
+      if(!p||p.toUpperCase()==="INDONESIA"||isNaN(f)||isNaN(g))return;out.push([p,f,g])});
+    if(out.length<3)throw new Error("Data valid kurang dari 3 baris di "+file.name+". Pastikan susunannya sama dengan file TPT 2024.");
+    ok({t,out})}catch(x){no(x)}};
+  fr.readAsArrayBuffer(file)})}
+function handle(fs){if(!fs||!fs.length)return;
+  if(typeof XLSX==="undefined")return fail("Pembaca Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.");
+  Promise.all([...fs].map(bacaFile)).then(h=>{h.forEach(x=>store[x.t]=x.out);chips();build()}).catch(e=>fail(e.message))}
+$("file").onchange=e=>{handle(e.target.files);e.target.value=""};
+$("b24").onclick=()=>{store[2024]=DATA2024;$("err").style.display="none";chips();build()};
+const up=$("up");
+["dragover","dragenter"].forEach(t=>up.addEventListener(t,e=>{e.preventDefault();up.classList.add("drag")}));
+["dragleave","drop"].forEach(t=>up.addEventListener(t,e=>{e.preventDefault();up.classList.remove("drag")}));
+up.addEventListener("drop",e=>handle(e.dataTransfer.files));
+</script>
+<script>
+document.querySelectorAll("#result h2").forEach(h=>{
+  const d=document.createElement("details"),m=document.createElement("summary");
+  d.open=true;h.before(d);let n=h.nextSibling;m.append(h);d.append(m);
+  while(n&&!(n.nodeType===1&&(n.tagName==="H2"||["result","kwrap","pclu","pvis"].includes(n.id)))){const x=n.nextSibling;d.append(n);n=x}
+});
+[["bclu","#pclu"],["bvis","#pvis"]].forEach(([b,t])=>document.getElementById(b).addEventListener("click",()=>{document.querySelector(t+" details").open=true}));
+</script>
+</body>
+</html>
